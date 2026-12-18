@@ -46,9 +46,10 @@ class ScanStore:
 
         self.session.add(scan)
         await self.session.commit()
-        await self.session.refresh(scan)
 
-        return scan
+        result = await self.session.execute(select(Scan).options(selectinload(Scan.findings)).where(Scan.id == scan.id))
+
+        return result.scalar_one()
 
     async def update_status(self, scan_id: UUID, status: str, completed_at: datetime | None = None) -> Scan | None:
         result = await self.session.execute(

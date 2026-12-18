@@ -1,6 +1,6 @@
 import asyncio
 
-from .vector_store import VectorStore
+from .vector_store import VectorStore, COLLECTION_NAME
 
 KNOWLEDGE_DOCUMENTS = [
     {
@@ -83,12 +83,19 @@ KNOWLEDGE_DOCUMENTS = [
     }
 ]
 
-async def seed():
+async def seed() -> None:
     store = VectorStore()
 
     print('Ensuring Qdrant collection exists...')
 
     await store.init_collection()
+
+    existing = await store.client.count(collection_name=COLLECTION_NAME)
+
+    if existing.count > 0:
+        print(f'Qdrant already has {existing.count} documents. Skipping seed.')
+
+        return
 
     print(f'Seeding {len(KNOWLEDGE_DOCUMENTS)} PQC knowledge documents...')
 

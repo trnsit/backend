@@ -14,7 +14,7 @@ class RepositoryCreate(BaseModel):
     is_private: bool
 
 class RepositoryUpdate(BaseModel):
-    provider: str | None = None # This is actually two things: 'str | None', that means, "str or None", and '= None', that is, "None is the default value"
+    provider: str | None = None  # This is actually two things: 'str | None', that means, "str or None", and '= None', that is, "None is the default value"
     external_repo_id: str | None = None
     name: str | None = None
     full_name: str | None = None
@@ -35,7 +35,7 @@ class RepositoryResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    # A pydantic model is, by default, ready to accept and access the values from a dict as the argument, not objects.
-    # The SQLAlchemy returns us an object, not a dict. So, in this case, make our model capable of receiving and accessing the dict attributes.
+    """ A pydantic model is, by default, ready to accept and access the values from a dict as the argument, not objects.
+    The SQLAlchemy returns us an object, not a dict. So, in this case, make our model capable of receiving and accessing the dict attributes. """
 
-    model_config = ConfigDict(from_attributes=True) # Enable the Pydantic model to accept not only dict, but also objects as the argument
+    model_config = ConfigDict(from_attributes=True)  # Enable the Pydantic model to accept not only dict, but also objects as the argument

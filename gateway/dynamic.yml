@@ -77,13 +77,13 @@ http:
           - OPTIONS
 
         accessControlAllowOriginList:
-          - "http://localhost:3000"
-          - "http://127.0.0.1:3000"
-          - "http://localhost:5173"
-          - "http://127.0.0.1:5173"
+          - 'http://localhost:3000'
+          - 'http://127.0.0.1:3000'
+          - 'http://localhost:5173'
+          - 'http://127.0.0.1:5173'
 
         accessControlAllowHeaders:
-          - "*"
+          - '*'
 
         accessControlAllowCredentials: true
 
@@ -94,9 +94,9 @@ http:
         healthCheck:
           path: /health
 
-          interval: "10s"
+          interval: '10s'
 
-          timeout: "3s"
+          timeout: '3s'
 
         # In Traefik, 'healthCheck' automatically monitors whether your microservices are alive and working.
 
@@ -119,40 +119,40 @@ http:
            # If you open the Traefik dashboard at http://localhost:8080, each service will show a real-time Green (healthy) or Red (unhealthy) badge based on these probes.
 
         servers:
-          - url: "http://127.0.0.1:8001"
+          - url: 'http://127.0.0.1:8001'
 
     repositories-service:
       loadBalancer:
         healthCheck:
           path: /health
 
-          interval: "10s"
+          interval: '10s'
 
-          timeout: "3s"
+          timeout: '3s'
 
         servers:
-          - url: "http://127.0.0.1:8002"
+          - url: 'http://127.0.0.1:8002'
 
     scans-service:
       loadBalancer:
         healthCheck:
           path: /health
 
-          interval: "10s"
+          interval: '10s'
 
-          timeout: "3s"
+          timeout: '3s'
 
         servers:
-          - url: "http://127.0.0.1:8003"
+          - url: 'http://127.0.0.1:8003'
 
     intelligence-service:
       loadBalancer:
         healthCheck:
           path: /health
 
-          interval: "10s"
+          interval: '10s'
 
-          timeout: "3s"
+          timeout: '3s'
 
         servers:
           - url: 'http://127.0.0.1:8004'

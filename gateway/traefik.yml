@@ -1,21 +1,21 @@
 # PORTS TRAEFIK LISTENS TO
 entryPoints:
   web:
-    address: ':8000' # Public API Gateway port
+    address: ':8000'  # Public API Gateway port
 
   traefik:
-    address: ':8080' # Traefik Web Dashboard port
+    address: ':8080'  # Traefik Web Dashboard port
 
 # ENABLE THE TRAEFIK WEB DASHBOARD
 api:
   dashboard: true
-  insecure: true # Allows local dev without SSL
+  insecure: true  # Allows local dev without SSL
 
 # FILE PROVIDERS
 providers:
   file:
     filename: 'dynamic.yml'
-    watch: true # Watch 'dynamic.yml' for live routing changes without restarting
+    watch: true  # Watch 'dynamic.yml' for live routing changes without restarting
 
 # LOGGING LEVEL
 log:

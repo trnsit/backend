@@ -25,7 +25,7 @@ class RepositoryStore:
             select(Repository).where(Repository.user_id == user_id)
         )
 
-        return list(result.scalars().all()) # Retrieve everything. Notice 'scalars'; it's not 'scalar' in this case.
+        return list(result.scalars().all())  # Retrieve everything. Notice 'scalars'; it's not 'scalar' in this case.
 
     async def create(self, user_id: UUID, data: RepositoryCreate) -> Repository:
         repository_orm = Repository(
@@ -45,7 +45,7 @@ class RepositoryStore:
         if not repository:
             return None
 
-        for key, value in data.model_dump(exclude_unset=True).items(): # The 'exclude_unset' flag will exclude the fields those have not explicitly set.
+        for key, value in data.model_dump(exclude_unset=True).items():  # The 'exclude_unset' flag will exclude the fields those have not explicitly set.
             setattr(repository, key, value)
 
         await self.session.commit()
@@ -59,7 +59,7 @@ class RepositoryStore:
         if not repository:
             return False
 
-        await self.session.delete(repository) # The deletion method
+        await self.session.delete(repository)  # The deletion method
         await self.session.commit()
 
         return True

@@ -73,13 +73,13 @@ http:
           - OPTIONS
 
         accessControlAllowOriginList:
-          - "http://localhost:3000"
-          - "http://127.0.0.1:3000"
-          - "http://localhost:5173"
-          - "http://127.0.0.1:5173"
+          - 'http://localhost:3000'
+          - 'http://127.0.0.1:3000'
+          - 'http://localhost:5173'
+          - 'http://127.0.0.1:5173'
 
         accessControlAllowHeaders:
-          - "*"
+          - '*'
 
         accessControlAllowCredentials: true
 
@@ -90,45 +90,45 @@ http:
         healthCheck:
           path: /health
 
-          interval: "10s"
+          interval: '10s'
 
-          timeout: "3s"
+          timeout: '3s'
 
         servers:
-          - url: "http://accounts:8001"
+          - url: 'http://accounts:8001'
 
     repositories-service:
       loadBalancer:
         healthCheck:
           path: /health
 
-          interval: "10s"
+          interval: '10s'
 
-          timeout: "3s"
+          timeout: '3s'
 
         servers:
-          - url: "http://repositories:8002"
+          - url: 'http://repositories:8002'
 
     scans-service:
       loadBalancer:
         healthCheck:
           path: /health
 
-          interval: "10s"
+          interval: '10s'
 
-          timeout: "3s"
+          timeout: '3s'
 
         servers:
-          - url: "http://scans:8003"
+          - url: 'http://scans:8003'
 
     intelligence-service:
       loadBalancer:
         healthCheck:
           path: /health
 
-          interval: "10s"
+          interval: '10s'
 
-          timeout: "3s"
+          timeout: '3s'
 
         servers:
-          - url: "http://intelligence:8004"
+          - url: 'http://intelligence:8004'

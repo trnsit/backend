@@ -3,14 +3,15 @@ from fastapi.security import OAuth2PasswordBearer
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .db.session import get_session
 from app.security.jwt import decode_access_token
+
 from .models import User
 from .store import UserStore
 from .service import UserService
+from .db.session import get_session
 
 # oauth2_scheme looking for token in 'Authorization: Bearer <token>' header
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl='login') # Use standard url or register
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl='login')  # Use standard url or register
 
 """ OAuth2PasswordBearer automatically:
     1. Finds the Authorization header.
@@ -29,15 +30,15 @@ async def get_current_user(token: str = Depends(oauth2_scheme), service: UserSer
         detail='Could not validate credentials',
         headers={'WWW-Authenticate': 'Bearer'},
     )
-    
+
     payload = decode_access_token(token)
     if payload is None:
         raise credentials_exception
-        
+
     email: str = payload.get('sub')
     if email is None:
         raise credentials_exception
-        
+
     user = await service.store.authenticate(email)
     if user is None:
         raise credentials_exception
@@ -47,5 +48,5 @@ async def get_current_user(token: str = Depends(oauth2_scheme), service: UserSer
             status_code=403,
             detail='User account is inactive or disabled'
         )
-        
+
     return user

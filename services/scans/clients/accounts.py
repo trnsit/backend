@@ -30,6 +30,7 @@ class AccountsClient:
                     )
 
                 data = response.json()
+
                 return data.get('access_token')
 
             except httpx.RequestError as exc:

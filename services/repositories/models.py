@@ -18,7 +18,7 @@ class Repository(Base):
     user_id: Mapped[UUID] = mapped_column(
         nullable=False,
         index=True
-    ) # This will only give you repository.user_id; no relationship between the tables users and repositories
+    )  # This will only give you repository.user_id; no relationship between the tables users and repositories
 
     # Relationships are explicitly defined to access the table, like 'repository.user', or 'user.repositories'.
 

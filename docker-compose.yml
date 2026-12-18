@@ -29,7 +29,7 @@ services:
       - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
 
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d transit_accounts_db"]
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-postgres} -d transit_accounts_db']
 
       interval: 5s
 
@@ -46,14 +46,14 @@ services:
 
     container_name: transit-migrations
 
-    restart: "no"
+    restart: 'no'
 
-    # We put "no" in quotes because in YAML, an unquoted no is often parsed as boolean false,
-    # whereas Docker Compose expects the string "no".
+    # We put 'no' in quotes because in YAML, an unquoted no is often parsed as boolean false,
+    # whereas Docker Compose expects the string 'no'.
 
     depends_on:
       postgres:
-        condition: service_healthy # Run postgres' healtcheck test and see if it's "healthy"
+        condition: service_healthy  # Run postgres' healtcheck test and see if it's "healthy"
 
     env_file:
       - .env
@@ -90,7 +90,7 @@ services:
 
     depends_on:
       migrations:
-        condition: service_completed_successfully # Wait for the service to do its entire job and return 0 (Success)
+        condition: service_completed_successfully  # Wait for the service to do its entire job and return 0 (Success)
 
     env_file:
       - .env
@@ -99,7 +99,11 @@ services:
       - ACCOUNTS_DATABASE_URL=postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/transit_accounts_db
 
     ports:
-      - '8001:8001' # The format is: "HOST_PORT:CONTAINER_PORT"
+      - '8001:8001'  # The format is: 'HOST_PORT:CONTAINER_PORT'
+
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
 
   # REPOSITORIES SERVICE
   repositories:
@@ -127,6 +131,10 @@ services:
 
     ports:
       - '8002:8002'
+
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
 
   # SCANS SERVICE
   scans:
@@ -157,6 +165,10 @@ services:
     ports:
       - '8003:8003'
 
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+
   # INTELLIGENCE SERVICE
   intelligence:
     build:
@@ -183,6 +195,7 @@ services:
     environment:
       - OLLAMA_BASE_URL=http://host.docker.internal:11434
       - QDRANT_URL=http://qdrant:6333
+      - ACCOUNTS_SERVICE_URL=http://accounts:8001
 
     # Docker provides a special internal DNS hostname called 'host.docker.internal'.
     # From inside any Docker container, host.docker.internal resolves to the IP address of your physical computer (Windows host).
@@ -198,6 +211,10 @@ services:
     ports:
       - '8004:8004'
 
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+
   # API GATEWAY: TRAEFIK
   gateway:
     image: traefik:v2.11
@@ -207,16 +224,16 @@ services:
     restart: always
 
     command:
-      - "--entrypoints.web.address=:8000"
-      - "--entrypoints.traefik.address=:8080"
-      - "--api.dashboard=true"
-      - "--api.insecure=true"
-      - "--providers.file.filename=/etc/traefik/dynamic.docker.yml"
-      - "--providers.file.watch=true"
+      - '--entrypoints.web.address=:8000'
+      - '--entrypoints.traefik.address=:8080'
+      - '--api.dashboard=true'
+      - '--api.insecure=true'
+      - '--providers.file.filename=/etc/traefik/dynamic.docker.yml'
+      - '--providers.file.watch=true'
 
     ports:
-      - "8000:8000"
-      - "8080:8080"
+      - '8000:8000'
+      - '8080:8080'
 
     volumes:
       - ./gateway/dynamic.docker.yml:/etc/traefik/dynamic.docker.yml:ro
@@ -236,8 +253,8 @@ services:
     restart: always
 
     ports:
-      - "6333:6333" # REST API & Web Dashboard
-      - "6334:6334" # gRPC API
+      - '6333:6333'  # REST API & Web Dashboard
+      - '6334:6334'  # gRPC API
 
     volumes:
       - transit_qdrant_data:/qdrant/storage

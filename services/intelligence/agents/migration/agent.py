@@ -1,6 +1,6 @@
-from ...rag.vector_store import VectorStore
-from ..core.base import BaseAgent
 from .schemas import MigrationPlanRequest, MigrationPlanResponse
+from ..core.base import BaseAgent
+from ...rag.vector_store import VectorStore
 
 class MigrationPlannerAgent(BaseAgent):
     def __init__(self, model_name: str | None = None, base_url: str | None = None, vector_store: VectorStore | None = None):
@@ -58,15 +58,15 @@ class MigrationPlannerAgent(BaseAgent):
 
         messages = [
             {
-                "role": "system",
-                "content": (
-                    "You are a migration planning agent. You MUST reply ONLY with a valid JSON object matching this schema: "
+                'role': 'system',
+                'content': (
+                    'You are a migration planning agent. You MUST reply ONLY with a valid JSON object matching this schema: '
                     '{"migrated_file_content": "string", "explanation": "string", "library_required": "string", "complexity": "string"}'
                 )
             },
             {
-                "role": "user",
-                "content": self._build_prompt(request, rag_guidance)
+                'role': 'user',
+                'content': self._build_prompt(request, rag_guidance)
             }
         ]
 

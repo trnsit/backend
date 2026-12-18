@@ -1,11 +1,12 @@
 from uuid import UUID
 
-from fastapi import HTTPException # An exception that FastAPI handles.
+from fastapi import HTTPException  # An exception that FastAPI handles.
+
+from app.security.password import hash_password, verify_password
 
 from .models import User
 from .store import UserStore
 from .schemas import UserCreate, UserResponse, Login
-from app.security.password import hash_password, verify_password
 
 class UserService:
     def __init__(self, user_store: UserStore):
@@ -43,6 +44,7 @@ class UserService:
 
     async def create(self, user: UserCreate) -> User:
         email = user.email.strip().lower()
+
         if await self.store.authenticate(email):
             raise HTTPException(
                 status_code=409,

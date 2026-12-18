@@ -2,12 +2,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, status, BackgroundTasks, HTTPException
 
-from app.core.dependencies import CurrentUser, get_current_user, verify_internal_token
+from app.core.dependencies import CurrentUser, get_current_user
+
+from .service import ScanService
+from .schemas import ScanResponse
 from .dependencies import get_scan_service, get_accounts_client, get_repositories_client
 from .clients.accounts import AccountsClient
 from .clients.repositories import RepositoriesClient
-from .service import ScanService
-from .schemas import ScanResponse
 
 router = APIRouter(prefix='/scans', tags=['scans'])
 

@@ -3,10 +3,11 @@ from uuid import UUID
 from fastapi import Depends, APIRouter, status, HTTPException
 
 from app.core.dependencies import CurrentUser, get_current_user, verify_internal_token
-from .dependencies import get_repository_service, get_accounts_client
-from .clients.accounts import AccountsClient
-from .schemas import RepositoryCreate, RepositoryUpdate, RepositoryResponse
+
 from .service import RepositoryService
+from .dependencies import get_repository_service, get_accounts_client
+from .schemas import RepositoryCreate, RepositoryUpdate, RepositoryResponse
+from .clients.accounts import AccountsClient
 
 router = APIRouter(prefix='/repositories', tags=['repositories'])
 
@@ -43,6 +44,21 @@ async def list_remote_github_repositories(user: CurrentUser = Depends(get_curren
         )
 
     return await service.list_github_repositories(token)
+
+@router.get('/{repository_id}/file')
+async def get_repository_file_content(repository_id: UUID, path: str, user: CurrentUser = Depends(get_current_user), service: RepositoryService = Depends(get_repository_service), accounts_client: AccountsClient = Depends(get_accounts_client)) -> dict[str, str]:
+    repo = await service.get_by_id(user.id, repository_id)
+    token = await accounts_client.get_github_token(user.id)
+
+    if not token and repo.is_private:
+        raise HTTPException(
+            status_code=400,
+            detail='GitHub account not connected. Please connect your GitHub account to access private repositories.'
+        )
+
+    content = await service.get_github_file_content(repo, path, token)
+
+    return {'file_path': path, 'content': content}
 
 # INTERNAL COMMUNICATION ENDPOINT:
 @router.get('/internal/users/{user_id}/repositories/{repository_id}', response_model=RepositoryResponse, dependencies=[Depends(verify_internal_token)])

@@ -4,9 +4,11 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.security.jwt import create_access_token
 from app.core.dependencies import verify_internal_token
-from .dependencies import get_user_service, get_current_user
-from .schemas import UserCreate, UserResponse, Token, Login
+
+from .models import User
 from .service import UserService
+from .schemas import UserCreate, UserResponse, Token, Login
+from .dependencies import get_user_service, get_current_user
 
 router = APIRouter(tags=['accounts'])
 
@@ -28,11 +30,11 @@ async def login(login_data: Login, service: UserService = Depends(get_user_servi
     return {'access_token': access_token, 'token_type': 'bearer'}
 
 @router.get('/users/me', response_model=UserResponse)
-async def profile(current_user = Depends(get_current_user)) -> UserResponse:
+async def profile(current_user: User = Depends(get_current_user)) -> UserResponse:
     return current_user
 
 # INTERNAL COMMUNICATION ENDPOINT:
-@router.get('/internal/users/{user_id}/tokens/{provider}', dependencies=[Depends(verify_internal_token)]) # Runs the dependency even before someone accessess the endpoint.
+@router.get('/internal/users/{user_id}/tokens/{provider}', dependencies=[Depends(verify_internal_token)])  # Runs the dependency even before someone accessess the endpoint.
 async def get_user_auth_token(user_id: UUID, provider: str, service: UserService = Depends(get_user_service)) -> dict[str, str]:
     token = await service.get_oauth_token(user_id, provider)
 

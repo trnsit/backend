@@ -3,8 +3,8 @@ from uuid import uuid4
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.http import models
 
-from ..config import settings
 from .embeddings import get_embedding
+from ..config import settings
 
 COLLECTION_NAME = 'pqc_knowledge_base'
 VECTOR_SIZE = 768

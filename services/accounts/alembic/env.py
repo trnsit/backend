@@ -15,8 +15,8 @@ config = context.config
 # ADDITION 1:
 # Replace the placeholder URL with the actual database URL from 'settings'
 config.set_main_option(
-    'sqlalchemy.url', # The sqlalchemy.url line from the alembic.ini file.
-    settings.accounts_database_url.replace('%', '%%') # Replace it with the actual database URL from settings
+    'sqlalchemy.url',  # The sqlalchemy.url line from the alembic.ini file.
+    settings.accounts_database_url.replace('%', '%%')  # Replace it with the actual database URL from settings
 )
 
 # Interpret the config file for Python logging.

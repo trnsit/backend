@@ -11,11 +11,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.security.password import hash_password
+from app.security.jwt import create_access_token, decode_access_token
 
 from .config import settings
-from .db.session import get_session
-from app.security.jwt import create_access_token, decode_access_token
 from .models import User, UserOAuthToken
+from .db.session import get_session
 
 router = APIRouter(prefix='/auth/github', tags=['github-oauth'])
 
@@ -29,7 +29,7 @@ async def get_github_login_url() -> dict[str, str]:
     params = {
         'client_id': settings.github_client_id,
         'redirect_uri': settings.github_redirect_uri,
-        'scope': 'read:user user:email repo', # Access profile, verified email, and repos
+        'scope': 'read:user user:email repo',  # Access profile, verified email, and repos
         'state': state_token
     }
 
