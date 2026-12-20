@@ -54,10 +54,17 @@ class MigrationExecutor:
                 diff_text = repo.git.diff()
 
                 repo.git.add(file_rel_path)
+                repo.git.config('user.name', 'Transit Bot')
+                repo.git.config('user.email', 'transit@noreply.local')
                 repo.git.commit('-m', f'chore(security): migrate {file_rel_path} to post-quantum cryptography')
 
             except Exception as e:
-                print(f'Warning: Git operation skipped: {e}')
+                return {
+                    'success': False,
+                    'branch': new_branch,
+                    'error': f'Git commit failed: {e}',
+                    'message': 'Migration diff was generated, but committing changes failed.'
+                }
 
         return {
             'success': True,
