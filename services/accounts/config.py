@@ -3,6 +3,8 @@ from app.core.config import BaseServiceSettings
 class AccountsSettings(BaseServiceSettings):
     accounts_database_url: str
 
+    refresh_token_expire_days: int = 30
+
     # Google OAuth
     google_client_id: str
     google_client_secret: str

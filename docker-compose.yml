@@ -216,6 +216,7 @@ services:
       - 1.1.1.1
 
   # API GATEWAY: TRAEFIK
+  # The 'traefik.yml' config via CLI flags.
   gateway:
     image: traefik:v2.11
 

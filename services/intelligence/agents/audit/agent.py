@@ -76,7 +76,7 @@ class CryptoAuditAgent(BaseAgent):
 
         try:
             # 3. Call LLM (Ollama)
-            response_text = await self.chat(messages)
+            response_text = await self.chat(messages, temperature=0.0)
 
             return FindingAuditResponse.model_validate_json(response_text)
 

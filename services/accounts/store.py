@@ -1,10 +1,12 @@
+from datetime import datetime, timezone
+
 from uuid import UUID
 
 from sqlalchemy import select  # The SQLAlchemy function used to execute ORM query.
 from sqlalchemy.ext.asyncio import AsyncSession  # Asynchronous session
 
 from .schemas import UserResponse
-from .models import User, UserOAuthToken
+from .models import User, UserOAuthToken, RefreshToken
 
 class UserStore:
     def __init__(self, session: AsyncSession):  # Use asynchronous session
@@ -46,6 +48,14 @@ class UserStore:
 
         return user_orm
 
+    async def update_password(self, user: User, password_hash: str) -> User:
+        user.password_hash = password_hash
+
+        await self.session.commit()
+        await self.session.refresh(user)
+
+        return user
+
     async def get_oauth_token(self, user_id: UUID, provider: str) -> UserOAuthToken | None:
         result = await self.session.execute(
             select(UserOAuthToken).where(
@@ -55,3 +65,47 @@ class UserStore:
         )
 
         return result.scalar_one_or_none()
+
+    async def get_by_id(self, user_id: UUID) -> User | None:
+        result = await self.session.execute(
+            select(User).where(User.id == user_id)
+        )
+
+        return result.scalar_one_or_none()
+
+    async def update_oauth_token(self, oauth_token: UserOAuthToken, access_token: str, expires_at: datetime | None, refresh_token: str | None = None) -> UserOAuthToken:
+        oauth_token.access_token = access_token
+        oauth_token.expires_at = expires_at
+
+        if refresh_token:
+            oauth_token.refresh_token = refresh_token
+
+        await self.session.commit()
+        await self.session.refresh(oauth_token)
+
+        return oauth_token
+
+    async def create_refresh_token(self, user_id: UUID, token_hash: str, expires_at: datetime) -> RefreshToken:
+        row = RefreshToken(
+            user_id=user_id,
+            token_hash=token_hash,
+            expires_at=expires_at
+        )
+
+        self.session.add(row)
+        await self.session.commit()
+        await self.session.refresh(row)
+
+        return row
+
+    async def get_refresh_token_by_hash(self, token_hash: str) -> RefreshToken | None:
+        result = await self.session.execute(
+            select(RefreshToken).where(RefreshToken.token_hash == token_hash)
+        )
+
+        return result.scalar_one_or_none()
+
+    async def revoke_refresh_token(self, token_row: RefreshToken) -> None:
+        token_row.revoked_at = datetime.now(timezone.utc)
+
+        await self.session.commit()

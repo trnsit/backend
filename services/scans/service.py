@@ -93,6 +93,7 @@ class PythonCryptoVisitor(ast.NodeVisitor):
         self.lines = lines
 
         self.findings = []
+        self._seen = set()
 
         # We have to look for the Python packages that we use to import the algorithms from.
         self.crypto_libs = {'cryptography', 'pycryptodome', 'Crypto', 'hashlib', 'ssl'}
@@ -118,9 +119,19 @@ class PythonCryptoVisitor(ast.NodeVisitor):
     def visit_Call(self, node: ast.Call) -> None:
         func_name = ''
 
-        # Method / Dotted call:
+        # Method / Dotted call (include module/object chain, e.g. rsa.generate_private_key):
         if isinstance(node.func, ast.Attribute):
-            func_name = node.func.attr # An ast.Attribute instance has an '.attr' property.
+            parts = [node.func.attr]
+            current = node.func.value
+
+            while isinstance(current, ast.Attribute):
+                parts.append(current.attr)
+                current = current.value
+
+            if isinstance(current, ast.Name):
+                parts.append(current.id)
+
+            func_name = '.'.join(reversed(parts))
 
         # Direct function call:
         elif isinstance(node.func, ast.Name):
@@ -151,6 +162,13 @@ class PythonCryptoVisitor(ast.NodeVisitor):
                         self._add_finding(node.lineno, category, alg_name, f"Constant string: '{val}'")
 
     def _add_finding(self, line_number: int, category: str, algorithm: str, detail: str) -> None:
+        key = (self.file_path, line_number, algorithm)
+
+        if key in self._seen:
+            return
+
+        self._seen.add(key)
+
         line_content = self.lines[line_number - 1].strip() if line_number <= len(self.lines) else ''
 
         self.findings.append({
@@ -160,7 +178,6 @@ class PythonCryptoVisitor(ast.NodeVisitor):
             'algorithm': algorithm,
             'line_content': line_content[:150]
         })
-
 
 class ScanService:
     def __init__(self, scan_store: ScanStore, intelligence_client: IntelligenceClient | None = None):

@@ -70,6 +70,6 @@ class MigrationPlannerAgent(BaseAgent):
             }
         ]
 
-        response_text = await self.chat(messages)
+        response_text = await self.chat(messages, timeout=300.0)
 
         return MigrationPlanResponse.model_validate_json(response_text)

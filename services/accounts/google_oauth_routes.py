@@ -1,5 +1,4 @@
 import httpx
-import secrets
 import urllib.parse
 
 from datetime import datetime, timedelta, timezone
@@ -14,7 +13,10 @@ from app.security.password import hash_password
 from app.security.jwt import create_access_token, decode_access_token
 
 from .config import settings
+from .service import UserService
+from .cookies import set_refresh_cookie
 from .models import User, UserOAuthToken
+from .dependencies import get_user_service
 from .db.session import get_session
 
 router = APIRouter(prefix='/auth/google', tags=['google-oauth'])
@@ -69,7 +71,8 @@ async def get_google_login_url() -> dict[str, str]:
 async def google_callback(
     code: str,  # FastAPI automatically extracts 'code' from URL query.
     state: str,  # FastAPI automatically extracts 'state' from URL query.
-    session: AsyncSession = Depends(get_session)
+    session: AsyncSession = Depends(get_session),
+    service: UserService = Depends(get_user_service)
 ) -> RedirectResponse:
     # 1. Verify the state parameter to prevent CSRF
     payload = decode_access_token(state)
@@ -134,13 +137,10 @@ async def google_callback(
 
     # Create a new user since they are signing up via Google
     if not user:
-        # Generate a secure random password as they authenticate via SSO
-        random_password = secrets.token_urlsafe(32)
-        password_hash = hash_password(random_password)
-
+        # Set 'password_has' to None so that the user can log in even manually (just using the email ID)
         user = User(
             email=email,
-            password_hash=password_hash,
+            password_hash=None,
             is_active=True
         )
 
@@ -184,9 +184,13 @@ async def google_callback(
     await session.commit()
 
     # 6. Generate our own local JWT access token for this user
-    local_access_token = create_access_token(data={'sub': user.email, 'user_id': str(user.id), 'is_active': user.is_active})
+    local_access_token, raw_refresh_token = await service.issue_tokens(user)
 
     # Redirect back to the frontend login-success handler page
-    return RedirectResponse(
+    redirect = RedirectResponse(
         url=f'{settings.frontend_url}/login-success?token={local_access_token}'
     )
+
+    set_refresh_cookie(redirect, raw_refresh_token)
+
+    return redirect

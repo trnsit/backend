@@ -16,6 +16,7 @@ class UserResponse(BaseModel):
     id: UUID
     email: EmailStr
     is_active: bool
+    has_password: bool
     created_at: datetime
     updated_at: datetime
 
@@ -26,6 +27,10 @@ class UserResponse(BaseModel):
     """ By default, BaseModel expects a Python dictionary and uses the 'square bracket' notation (dict_name['key']) to access the values.
     But in ORM, if a service returns Python object instance, the schema will have to use the 'dot' notation (object_name.<attribute>) to access the values.
     'from_attributes' flag is used exactly for this purpose; it enables the model to receive object instances as well and use the dot notation to access values. """
+
+class PasswordSetRequest(BaseModel):
+    new_password: str = Field(min_length=8, max_length=128)
+    current_password: str | None = None
 
 class Token(BaseModel):
     access_token: str

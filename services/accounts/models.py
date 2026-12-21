@@ -26,7 +26,7 @@ class User(Base):
 
     password_hash: Mapped[str] = mapped_column(
         String(255),
-        nullable=False
+        nullable=True
     )
 
     is_active: Mapped[bool] = mapped_column(
@@ -51,6 +51,10 @@ class User(Base):
         nullable=False
     )
 
+    @property
+    def has_password(self) -> bool:
+        return self.password_hash is not None
+
     # RELATIONSHIPS:
     """ The import is wrapped in string literals in type hinting, is a valid syntax.
     Python simply skips it, but SQLAlchemy, since we are inheriting every model from the DeclarativeBase class,
@@ -64,6 +68,11 @@ class User(Base):
 
     """ 'cascade' defines what automatically happens to the child if something has happened to the parent;
     'cascade=...' is the ORM-level config. """
+
+    refresh_tokens: Mapped[list['RefreshToken']] = relationship(
+        back_populates='user',
+        cascade='all, delete-orphan'
+    )
 
 class UserOAuthToken(Base):
     __tablename__ = 'user_oauth_tokens'
@@ -119,4 +128,46 @@ class UserOAuthToken(Base):
     # RELATIONSHIPS:
     user: Mapped['User'] = relationship(
         back_populates='oauth_tokens'
+    )
+
+class RefreshToken(Base):
+    __tablename__ = 'refresh_tokens'
+
+    id: Mapped[UUID] = mapped_column(
+        primary_key=True,
+        default=uuid4
+    )
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey('users.id', ondelete='CASCADE'),
+        index=True,
+        nullable=False
+    )
+
+    token_hash: Mapped[str] = mapped_column(
+        String(64),
+        unique=True,
+        index=True,
+        nullable=False
+    )
+
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False
+    )
+
+    revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False
+    )
+
+    # RELATIONSHIPS:
+    user: Mapped['User'] = relationship(
+        back_populates='refresh_tokens'
     )
