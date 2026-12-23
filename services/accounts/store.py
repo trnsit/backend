@@ -2,11 +2,11 @@ from datetime import datetime, timezone
 
 from uuid import UUID
 
-from sqlalchemy import select  # The SQLAlchemy function used to execute ORM query.
+from sqlalchemy import select, update  # The SQLAlchemy functions used to execute ORM queries.
 from sqlalchemy.ext.asyncio import AsyncSession  # Asynchronous session
 
 from .schemas import UserResponse
-from .models import User, UserOAuthToken, RefreshToken
+from .models import User, UserOAuthToken, RefreshToken, PasswordResetToken
 
 class UserStore:
     def __init__(self, session: AsyncSession):  # Use asynchronous session
@@ -107,5 +107,42 @@ class UserStore:
 
     async def revoke_refresh_token(self, token_row: RefreshToken) -> None:
         token_row.revoked_at = datetime.now(timezone.utc)
+
+        await self.session.commit()
+
+    # IN THE CASE OF PASSWORD RESET...
+    # Suppose the account is hijacked. We have to revoke "all" the refresh tokens of the user.
+    # On normal cases, the user would only have one token at a time, but if the user himself or the attacker
+    # log in to the platform through other device, other browser, or incognito, it would create multiple tokens.
+
+    async def revoke_all_refresh_tokens(self, user_id: UUID) -> None:
+        await self.session.execute(
+            update(RefreshToken).where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None)).values(revoked_at=datetime.now(timezone.utc))
+        )
+
+        await self.session.commit()
+
+    async def create_password_reset_token(self, user_id: UUID, token_hash: str, expires_at: datetime) -> PasswordResetToken:
+        row = PasswordResetToken(
+            user_id=user_id,
+            token_hash=token_hash,
+            expires_at=expires_at
+        )
+
+        self.session.add(row)
+        await self.session.commit()
+        await self.session.refresh(row)
+
+        return row
+
+    async def get_password_reset_token_by_hash(self, token_hash: str) -> PasswordResetToken | None:
+        result = await self.session.execute(
+            select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash)
+        )
+
+        return result.scalar_one_or_none()
+
+    async def mark_password_reset_token_used(self, token_row: PasswordResetToken) -> None:
+        token_row.used_at = datetime.now(timezone.utc)
 
         await self.session.commit()

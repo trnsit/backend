@@ -1,16 +1,18 @@
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Response, Request, Depends
+from fastapi import APIRouter, HTTPException, Response, Request, BackgroundTasks, Depends
 
 from app.core.dependencies import verify_internal_token
 
 from .models import User
 from .service import UserService
 from .dependencies import get_user_service, get_current_user
-from .schemas import UserCreate, UserResponse, Token, Login, PasswordSetRequest
 from .cookies import set_refresh_cookie, clear_refresh_cookie, REFRESH_COOKIE_NAME
+from .schemas import UserCreate, UserResponse, Token, Login, PasswordSetRequest, ForgotPasswordRequest, ResetPasswordRequest
 
 router = APIRouter(tags=['accounts'])
+
+# Request, Response, and BackgroundTasks objects will be automatically injected by FastAPI to the functions; you just define them!!!
 
 # AUTH ENDPOINTS:
 @router.post('/register', response_model=Token)
@@ -66,6 +68,19 @@ async def logout(request: Request, service: UserService = Depends(get_user_servi
     clear_refresh_cookie(response)
 
     return response
+
+# FORGOT PASSWORD:
+@router.post('/auth/forgot-password')
+async def forgot_password(data: ForgotPasswordRequest, background_tasks: BackgroundTasks, service: UserService = Depends(get_user_service)) -> dict[str, str]:
+    await service.request_password_reset(data.email, background_tasks)
+
+    return {'message': 'If an account exists for that email, a reset link has been sent.'}
+
+@router.post('/auth/reset-password')
+async def reset_password(data: ResetPasswordRequest, service: UserService = Depends(get_user_service)) -> dict[str, str]:
+    await service.reset_password(data.token, data.new_password)
+
+    return {'message': 'Password reset successfully. Please sign in.'}
 
 # INTERNAL COMMUNICATION ENDPOINT:
 @router.get('/internal/users/{user_id}/tokens/{provider}', dependencies=[Depends(verify_internal_token)])  # Runs the dependency even before someone accessess the endpoint.

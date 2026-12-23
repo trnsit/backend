@@ -1,17 +1,20 @@
 import httpx
+import secrets
+import hashlib
 
 from datetime import datetime, timedelta, timezone
 
 from uuid import UUID
 
-from fastapi import HTTPException  # An exception that FastAPI handles.
+from fastapi import HTTPException, BackgroundTasks  # HTTPException - An exception class that FastAPI handles.
 
 from app.security.password import hash_password, verify_password
 from app.security.jwt import create_access_token, create_refresh_token, hash_refresh_token
 
-from .models import User, UserOAuthToken
-from .store import UserStore
 from .config import settings
+from .store import UserStore
+from .models import User, UserOAuthToken
+from .email import send_password_reset_email
 from .schemas import UserCreate, UserResponse, Login, PasswordSetRequest
 
 class UserService:
@@ -199,3 +202,44 @@ class UserService:
         )
 
         return new_access_token
+
+    async def request_password_reset(self, email: str, background_tasks: BackgroundTasks):
+        normalized_email = email.strip().lower()
+        user = await self.store.authenticate(normalized_email)
+
+        if not user or not user.is_active:
+            return
+
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(raw_token.encode('utf-8')).hexdigest()
+        expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.password_reset_expire_minutes)
+
+        await self.store.create_password_reset_token(user_id=user.id, token_hash=token_hash, expires_at=expires_at)
+
+        reset_url = f'{settings.frontend_url}/reset-password?token={raw_token}'
+
+        background_tasks.add_task(send_password_reset_email, user.email, reset_url)
+
+    async def reset_password(self, raw_token: str, new_password: str):
+        token_hash = hashlib.sha256(raw_token.encode('utf-8')).hexdigest()
+        token_row = await self.store.get_password_reset_token_by_hash(token_hash)
+
+        now = datetime.now(timezone.utc)
+
+        if not token_row or token_row.used_at or token_row.expires_at <= now:
+            raise HTTPException(
+                status_code=400,
+                detail='Invalid or expired reset link.'
+            )
+
+        user = await self.store.get_by_id(token_row.user_id)
+
+        if not user or not user.is_active:
+            raise HTTPException(
+                status_code=400,
+                detail='Invalid or expired reset link.'
+            )
+
+        await self.store.update_password(user, hash_password(new_password))
+        await self.store.mark_password_reset_token_used(token_row)
+        await self.store.revoke_all_refresh_tokens(user.id)
