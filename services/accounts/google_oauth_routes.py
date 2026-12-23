@@ -1,5 +1,4 @@
 import httpx
-import secrets
 import urllib.parse
 
 from datetime import datetime, timedelta, timezone
@@ -10,17 +9,21 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .config import settings
-from .db.session import get_session
-from app.security.jwt import create_access_token, decode_access_token
 from app.security.password import hash_password
+from app.security.jwt import create_access_token, decode_access_token
+
+from .config import settings
+from .service import UserService
+from .cookies import set_refresh_cookie
 from .models import User, UserOAuthToken
+from .dependencies import get_user_service
+from .db.session import get_session
 
 router = APIRouter(prefix='/auth/google', tags=['google-oauth'])
 
 # 1. Sends user to Google:
 @router.get('/login')
-async def get_google_login_url():
+async def get_google_login_url() -> dict[str, str]:
     # Create a signed temporary token to prevent CSRF attacks:
     state_token = create_access_token(
         data={'purpose': 'google_state'}, 
@@ -29,12 +32,12 @@ async def get_google_login_url():
 
     # Creating the URL we have to send user to:
     params = {
-        'client_id': settings.google_client_id, # Our platform's public ID (registered with Google Console). Tells Google: "This is Transit asking."
-        'redirect_uri': settings.google_redirect_uri, # Tells Google, "When Alice finishes logging in, send her back to the endpoint that we created* for the callback function (here, http://localhost:8000/auth/google/callback)."
-        'response_type': 'code', # Tells Google, "Don't send the sensitive token to the browser. Send a temporary one-time code. Almost always 'code' (constant). 'token' is the other option, which is not suggested."
-        'scope': 'openid email profile', # This space-separated list tells Google, "We only want to know Alice's email and basic profile—not her Google Drive or emails."
-        'state': state_token, # A temporary security badge we create so nobody can fake this request (CSRF protection).
-        'access_type': 'offline', # Request refresh token
+        'client_id': settings.google_client_id,  # Our platform's public ID (registered with Google Console). Tells Google: "This is Transit asking."
+        'redirect_uri': settings.google_redirect_uri,  # Tells Google, "When Alice finishes logging in, send her back to the endpoint that we created* for the callback function (here, http://localhost:8000/auth/google/callback)."
+        'response_type': 'code',  # Tells Google, "Don't send the sensitive token to the browser. Send a temporary one-time code. Almost always 'code' (constant). 'token' is the other option, which is not suggested."
+        'scope': 'openid email profile',  # This space-separated list tells Google, "We only want to know Alice's email and basic profile—not her Google Drive or emails."
+        'state': state_token,  # A temporary security badge we create so nobody can fake this request (CSRF protection).
+        'access_type': 'offline',  # Request refresh token
         'prompt': 'select_account'
     }
 
@@ -53,13 +56,11 @@ async def get_google_login_url():
     """ 'urllib.parse.urlencode(params)' takes a Python dictionary and turns it into a valid, safe URL query string (with &, =, and special characters properly escaped).
     client_id=123456.apps.googleusercontent.com&redirect_uri=http%3A%2F%2Flocalhost%3A8000%2Fauth%2Fgoogle%2Fcallback&scope=openid+email+profile&response_type=code
 
-    If you tried to write an f-string manually: f"https://accounts.google.com/...?redirect_uri={redirect_uri}&scope={scope}"
-
-    two major problems happen:
-        1. Spaces break URLs: A URL cannot contain raw spaces ("openid email profile"). urlencode safely converts spaces to + or %20.
+    If you tried to write an f-string manually: f'https://accounts.google.com/...?redirect_uri={redirect_uri}&scope={scope}', two major problems happen:
+        1. Spaces break URLs: A URL cannot contain raw spaces ('openid email profile'). urlencode safely converts spaces to + or %20.
         2. Slashes and colons break URLs: http://localhost... contains : and /, which confuse web browsers. urlencode safely converts them into %3A%2F%2F.
 
-    urlencode takes { "key": "value" } ⟶ outputs "key=value&key2=value2" with all spaces and special characters made 100% web-safe. """
+    urlencode takes { 'key': 'value' } ⟶ outputs 'key=value&key2=value2' with all spaces and special characters made 100% web-safe. """
 
     return {'url': authorization_url}
 
@@ -68,10 +69,11 @@ async def get_google_login_url():
 
 @router.get('/callback')
 async def google_callback(
-    code: str, # FastAPI automatically extracts 'code' from URL query.
-    state: str, # FastAPI automatically extracts 'state' from URL query.
-    session: AsyncSession = Depends(get_session)
-):
+    code: str,  # FastAPI automatically extracts 'code' from URL query.
+    state: str,  # FastAPI automatically extracts 'state' from URL query.
+    session: AsyncSession = Depends(get_session),
+    service: UserService = Depends(get_user_service)
+) -> RedirectResponse:
     # 1. Verify the state parameter to prevent CSRF
     payload = decode_access_token(state)
 
@@ -135,18 +137,15 @@ async def google_callback(
 
     # Create a new user since they are signing up via Google
     if not user:
-        # Generate a secure random password as they authenticate via SSO
-        random_password = secrets.token_urlsafe(32)
-        password_hash = hash_password(random_password)
-
+        # Set 'password_has' to None so that the user can log in even manually (just using the email ID)
         user = User(
             email=email,
-            password_hash=password_hash,
+            password_hash=None,
             is_active=True
         )
 
         session.add(user)
-        await session.flush() # Populates user.id without committing
+        await session.flush()  # Populates user.id without committing
 
     # 5. Store or update the Google OAuth credentials
     token_query = await session.execute(
@@ -179,14 +178,19 @@ async def google_callback(
             refresh_token=refresh_token,
             expires_at=expires_at
         )
+
         session.add(oauth_token)
 
     await session.commit()
 
     # 6. Generate our own local JWT access token for this user
-    local_access_token = create_access_token(data={'sub': user.email, 'user_id': str(user.id), 'is_active': user.is_active})
+    local_access_token, raw_refresh_token = await service.issue_tokens(user)
 
     # Redirect back to the frontend login-success handler page
-    return RedirectResponse(
+    redirect = RedirectResponse(
         url=f'{settings.frontend_url}/login-success?token={local_access_token}'
     )
+
+    set_refresh_cookie(redirect, raw_refresh_token)
+
+    return redirect

@@ -1,6 +1,6 @@
-from ...rag.vector_store import VectorStore
-from ..core.base import BaseAgent
 from .schemas import MigrationPlanRequest, MigrationPlanResponse
+from ..core.base import BaseAgent
+from ...rag.vector_store import VectorStore
 
 class MigrationPlannerAgent(BaseAgent):
     def __init__(self, model_name: str | None = None, base_url: str | None = None, vector_store: VectorStore | None = None):
@@ -28,17 +28,22 @@ class MigrationPlannerAgent(BaseAgent):
             \"\"\"
 
             Task:
-            Rewrite the entire file to migrate from the legacy algorithm to the approved post-quantum alternative.
-            1. Add all necessary new imports at the top of the file (e.g. from oqs or cryptography).
-            2. Remove any obsolete/deprecated imports if no longer needed.
-            3. Rewrite the vulnerable function so it uses post-quantum cryptography.
-            4. Preserve the overall logic and return types so other files in the project don't break.
+            Rewrite the file ONLY to migrate the flagged legacy algorithm to its approved standard replacement.
+            1. Add all necessary new imports at the top of the file.
+            2. Remove obsolete/unused imports that are no longer referenced (e.g. rsa, ec, dsa).
+            3. Use ONLY real, valid APIs:
+               - Broken hashes (MD5, SHA-1) -> hashlib.sha256(...) or hashlib.sha512(...) (do NOT use oqs for hashing).
+               - Key exchange / encryption (RSA-KEM, DH, ECDH, X25519) -> import oqs; with oqs.KeyEncapsulation('ML-KEM-768') as kem: ...
+               - Digital signatures (RSA signing, ECDSA, Ed25519) -> import oqs; with oqs.Signature('ML-DSA-65') as sig: ...
+               - NEVER use fake APIs like OQS.KeyPair, OQS.KeyAlg, or broken algorithms like SIKE or Rainbow.
+            4. Do NOT alter unrelated lines or unflagged cryptography unless strictly required.
+            5. Preserve overall logic and return types so other files do not break.
 
             Output ONLY a valid JSON object matching this exact format:
             {{
               "migrated_file_content": "<escaped string of the full updated python file>",
               "explanation": "<brief explanation of the changes>",
-              "library_required": "oqs-python",
+              "library_required": "<'stdlib hashlib' or 'liboqs-python'>",
               "complexity": "LOW"
             }}
         """
@@ -48,7 +53,7 @@ class MigrationPlannerAgent(BaseAgent):
 
         try:
             query = f'Migration guidance replacing {request.algorithm} in {request.category}'
-            docs = await self.vector_store.search(query, limit=2)
+            docs = await self.vector_store.search(query, limit=3)
 
             if docs:
                 rag_guidance = '\n\n'.join([f"[{d.get('title')}]: {d.get('content')}" for d in docs])
@@ -58,18 +63,18 @@ class MigrationPlannerAgent(BaseAgent):
 
         messages = [
             {
-                "role": "system",
-                "content": (
-                    "You are a migration planning agent. You MUST reply ONLY with a valid JSON object matching this schema: "
+                'role': 'system',
+                'content': (
+                    'You are a migration planning agent. You MUST reply ONLY with a valid JSON object matching this schema: '
                     '{"migrated_file_content": "string", "explanation": "string", "library_required": "string", "complexity": "string"}'
                 )
             },
             {
-                "role": "user",
-                "content": self._build_prompt(request, rag_guidance)
+                'role': 'user',
+                'content': self._build_prompt(request, rag_guidance)
             }
         ]
 
-        response_text = await self.chat(messages)
+        response_text = await self.chat(messages, temperature=0.0, timeout=300.0)
 
         return MigrationPlanResponse.model_validate_json(response_text)

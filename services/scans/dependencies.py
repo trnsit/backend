@@ -2,9 +2,9 @@ from fastapi import Depends
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .db.session import get_session
 from .store import ScanStore
 from .service import ScanService
+from .db.session import get_session
 from .clients.accounts import AccountsClient
 from .clients.repositories import RepositoriesClient
 from .clients.intelligence import IntelligenceClient

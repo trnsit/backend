@@ -9,7 +9,7 @@ from services.scans.config import settings
 
 class AccountsClient:
     def __init__(self, base_url: str | None = None):
-        self.base_url = base_url or os.getenv('ACCOUNTS_SERVICE_URL', 'http://127.0.0.1:8001')
+        self.base_url = base_url or os.getenv('ACCOUNTS_SERVICE_URL', 'http://accounts:8001')
 
     async def get_github_token(self, user_id: UUID) -> str | None:
         async with httpx.AsyncClient() as client:
@@ -30,6 +30,7 @@ class AccountsClient:
                     )
 
                 data = response.json()
+
                 return data.get('access_token')
 
             except httpx.RequestError as exc:

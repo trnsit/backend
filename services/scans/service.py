@@ -6,15 +6,15 @@ import shutil
 import tempfile
 import httpx
 
-from uuid import UUID
-
 from datetime import datetime
+
+from uuid import UUID
 
 from fastapi import HTTPException, BackgroundTasks
 
-from .clients.intelligence import IntelligenceClient
 from .models import Scan
 from .store import ScanStore
+from .clients.intelligence import IntelligenceClient
 
 # CRYPTOGRAPHIC RULES/REGEXES FOR DETECTION AND CLASSIFICATION:
 """ We are creating a specific compiled pattern (a specific "detector") for each cryptographic algorithm family.
@@ -29,10 +29,10 @@ RULES = {
         'SLH-DSA/SPHINCS+': re.compile(r'\b(sphincs|slh-dsa)\b', re.IGNORECASE),
     },
 
-    """ 'r' - Raw String (protects backslashes)
-    '\b' - Word Boundary (start and end)
-    '|' - OR
-    're.IGNORECASE' - Ignore-Case Flag """
+    # 'r' - Raw String (protects backslashes)
+    # '\b' - Word Boundary (start and end)
+    # '|' - OR
+    # 're.IGNORECASE' - Ignore-Case Flag
 
     # Will be cracked when Quantum Computers arrive
     'QUANTUM_VULNERABLE': {
@@ -93,12 +93,13 @@ class PythonCryptoVisitor(ast.NodeVisitor):
         self.lines = lines
 
         self.findings = []
+        self._seen = set()
 
         # We have to look for the Python packages that we use to import the algorithms from.
         self.crypto_libs = {'cryptography', 'pycryptodome', 'Crypto', 'hashlib', 'ssl'}
 
     # Visit the 'import ...' nodes
-    def visit_Import(self, node):
+    def visit_Import(self, node: ast.Import) -> None:
         for alias in node.names:
             if alias.name.split('.')[0] in self.crypto_libs:
                 self._add_finding(node.lineno, 'Library Import', 'General', f'Imported cryptographic library: {alias.name}')
@@ -107,7 +108,7 @@ class PythonCryptoVisitor(ast.NodeVisitor):
         self.generic_visit(node)
 
     # Visit the 'from ... import ...' nodes
-    def visit_ImportFrom(self, node):
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
         if node.module and node.module.split('.')[0] in self.crypto_libs:
             for alias in node.names:
                 self._add_finding(node.lineno, 'Library Import', 'General', f'Imported {alias.name} from {node.module}')
@@ -115,12 +116,22 @@ class PythonCryptoVisitor(ast.NodeVisitor):
         self.generic_visit(node)
 
     # Visit the function call nodes
-    def visit_Call(self, node):
+    def visit_Call(self, node: ast.Call) -> None:
         func_name = ''
 
-        # Method / Dotted call:
+        # Method / Dotted call (include module/object chain, e.g. rsa.generate_private_key):
         if isinstance(node.func, ast.Attribute):
-            func_name = node.func.attr # An ast.Attribute instance has an '.attr' property.
+            parts = [node.func.attr]
+            current = node.func.value
+
+            while isinstance(current, ast.Attribute):
+                parts.append(current.attr)
+                current = current.value
+
+            if isinstance(current, ast.Name):
+                parts.append(current.id)
+
+            func_name = '.'.join(reversed(parts))
 
         # Direct function call:
         elif isinstance(node.func, ast.Name):
@@ -135,11 +146,15 @@ class PythonCryptoVisitor(ast.NodeVisitor):
         self.generic_visit(node)
 
     # Visit the string nodes
-    def visit_Constant(self, node):
+    def visit_Constant(self, node: ast.Constant) -> None:
         # Match string literals (e.g. cipher = Cipher(algorithms.AES(key), mode='AES-256'); catches 'AES-256')
 
         if isinstance(node.value, str):
             val = node.value
+
+            # Skip docstrings and long prose strings (only check short algorithm/mode literals)
+            if not val or '\n' in val or len(val) > 40 or len(val.split()) > 3:
+                return
 
             for category, algs in RULES.items():
                 for alg_name, pattern in algs.items():
@@ -147,6 +162,13 @@ class PythonCryptoVisitor(ast.NodeVisitor):
                         self._add_finding(node.lineno, category, alg_name, f"Constant string: '{val}'")
 
     def _add_finding(self, line_number: int, category: str, algorithm: str, detail: str) -> None:
+        key = (self.file_path, line_number, algorithm)
+
+        if key in self._seen:
+            return
+
+        self._seen.add(key)
+
         line_content = self.lines[line_number - 1].strip() if line_number <= len(self.lines) else ''
 
         self.findings.append({
@@ -156,7 +178,6 @@ class PythonCryptoVisitor(ast.NodeVisitor):
             'algorithm': algorithm,
             'line_content': line_content[:150]
         })
-
 
 class ScanService:
     def __init__(self, scan_store: ScanStore, intelligence_client: IntelligenceClient | None = None):
@@ -233,22 +254,36 @@ class ScanService:
 
             # AI INTELLIGENCE AGENT ENRICHMENT
             if findings_data:
+                needs_audit = []
+
                 # Pre-populate code context for each finding
                 for finding in findings_data:
-                    finding["code_context"] = self._get_code_context(
-                        temp_dir=temp_dir,
-                        file_path=finding["file"],
-                        line_number=finding["line_number"]
-                    )
+                    if finding['category'] in ('QUANTUM_VULNERABLE', 'CLASSICAL_VULNERABLE'):
+                        finding['code_context'] = self._get_code_context(
+                            temp_dir=temp_dir,
+                            file_path=finding['file'],
+                            line_number=finding['line_number']
+                        )
+
+                        needs_audit.append(finding)
+
+                    else:
+                        finding['is_false_positive'] = False
+                        finding['agent_explanation'] = f"Detected {finding['algorithm']} ({finding['category']})."
+                        finding['suggested_explanation'] = (
+                            'No migration needed.' if finding['category'] == 'POST_QUANTUM'
+                            else 'Verify key size/mode (e.g. AES-256 / SHA-256+) if applicable.'
+                        )
 
                 # Send batch to the Intelligence microservice
-                audit_results = await self.intelligence_client.audit_batch(findings_data)
+                if needs_audit:
+                    audit_results = await self.intelligence_client.audit_batch(needs_audit)
 
-                # Enrich findings with results
-                for finding, audit in zip(findings_data, audit_results):
-                    finding["is_false_positive"] = audit.is_false_positive
-                    finding["agent_explanation"] = audit.agent_explanation
-                    finding["suggested_explanation"] = audit.suggested_explanation
+                    # Enrich findings with results
+                    for finding, audit in zip(needs_audit, audit_results):
+                            finding['is_false_positive'] = audit.is_false_positive
+                            finding['agent_explanation'] = audit.agent_explanation
+                            finding['suggested_explanation'] = audit.suggested_explanation
 
             await self.scan_store.save_findings(scan_id, findings_data)
             await self.scan_store.update_status(
@@ -302,11 +337,11 @@ class ScanService:
                     # Get the full absolute path to open the file
                     full_file_path = os.path.join(root, file) # 1. Give to open() to read the file from the disk
 
-                    """ root = 'C:\temp\scan_123\alice-crypto-app-9a7b\src\auth'
+                    r""" root = 'C:\temp\scan_123\alice-crypto-app-9a7b\src\auth'
                     file = 'login.py'
                     full_file_path = 'C:\temp\scan_123\alice-crypto-app-9a7b\src\auth\login.py' """
 
-                    """ Why not just write root + '/' + file?
+                    r""" Why not just write root + '/' + file?
                     Windows uses backslashes (\) and Linux uses forward slashes (/).
                     If you use + '/', on Windows your path becomes C:\temp/src/auth\login.py (mixed slashes that can cause crashes).
                     os.path.join automatically uses the right slash on any computer. """
@@ -343,6 +378,7 @@ class ScanService:
 
                     except Exception:
                         pass
+
         return results
 
     # 5 a. Analyze Python files via Abstract Syntax Tree (AST) inspection
@@ -413,6 +449,7 @@ class ScanService:
     def scan_content_regex(self, content: str, file_path: str) -> list[dict]:
         findings = []
         lines = content.splitlines()
+
         for line_num, line in enumerate(lines, start=1):
             for category, algs in RULES.items():
                 for alg_name, pattern in algs.items():
@@ -424,6 +461,7 @@ class ScanService:
                             'algorithm': alg_name,
                             'line_content': line.strip()[:150]
                         })
+
         return findings
 
     # ZIPBALL DOWNLOADS

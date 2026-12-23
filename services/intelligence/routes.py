@@ -1,11 +1,12 @@
-from fastapi import Depends, APIRouter, status
+from fastapi import Depends, APIRouter, HTTPException, status
 
 from app.core.dependencies import verify_internal_token, get_current_user, CurrentUser
 
+from .service import IntelligenceService
+from .dependencies import get_intelligence_service, get_accounts_client
+from .clients.accounts import AccountsClient
 from .agents.audit.schemas import FindingAuditRequest, FindingAuditResponse, BatchAuditRequest, BatchAuditResponse
 from .agents.migration.schemas import MigrationPlanRequest, MigrationPlanResponse, MigrationExecuteRequest, MigrationExecuteResponse
-from .service import IntelligenceService
-from .dependencies import get_intelligence_service
 
 router = APIRouter(
     prefix='/intelligence',
@@ -40,6 +41,15 @@ async def plan_migration(
 async def execute_migration(
     request: MigrationExecuteRequest,
     user: CurrentUser = Depends(get_current_user),
+    accounts_client: AccountsClient = Depends(get_accounts_client),
     service: IntelligenceService = Depends(get_intelligence_service)
 ) -> MigrationExecuteResponse:
-    return await service.execute_migration(request)
+    token = await accounts_client.get_github_token(user.id)
+
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail='GitHub account not connected. Please connect your GitHub account first.'
+        )
+
+    return await service.execute_migration(request, token)

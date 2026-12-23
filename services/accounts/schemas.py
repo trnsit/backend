@@ -16,6 +16,7 @@ class UserResponse(BaseModel):
     id: UUID
     email: EmailStr
     is_active: bool
+    has_password: bool
     created_at: datetime
     updated_at: datetime
 
@@ -33,3 +34,16 @@ class Token(BaseModel):
 
 class TokenData(BaseModel):
     email: EmailStr | None = None
+
+# UPDATE PASSWORD
+class PasswordSetRequest(BaseModel):
+    new_password: str = Field(min_length=8, max_length=128)
+    current_password: str | None = None
+
+# RESET PASSWORD:
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str = Field(min_length=8, max_length=128)

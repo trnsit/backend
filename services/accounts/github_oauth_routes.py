@@ -1,4 +1,3 @@
-import secrets
 import httpx
 import urllib.parse
 
@@ -11,11 +10,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.security.password import hash_password
+from app.security.jwt import create_access_token, decode_access_token
 
 from .config import settings
-from .db.session import get_session
-from app.security.jwt import create_access_token, decode_access_token
+from .service import UserService
 from .models import User, UserOAuthToken
+from .dependencies import get_user_service
+from .cookies import set_refresh_cookie
+from .db.session import get_session
 
 router = APIRouter(prefix='/auth/github', tags=['github-oauth'])
 
@@ -29,7 +31,7 @@ async def get_github_login_url() -> dict[str, str]:
     params = {
         'client_id': settings.github_client_id,
         'redirect_uri': settings.github_redirect_uri,
-        'scope': 'read:user user:email repo', # Access profile, verified email, and repos
+        'scope': 'read:user user:email repo',  # Access profile, verified email, and repos
         'state': state_token
     }
 
@@ -38,7 +40,7 @@ async def get_github_login_url() -> dict[str, str]:
     return {'url': authorization_url}
 
 @router.get('/callback')
-async def github_callback(code: str, state: str, session: AsyncSession = Depends(get_session)) -> RedirectResponse:
+async def github_callback(code: str, state: str, session: AsyncSession = Depends(get_session), service: UserService = Depends(get_user_service)) -> RedirectResponse:
     # Verify CSRF state token
     payload = decode_access_token(state)
 
@@ -118,11 +120,9 @@ async def github_callback(code: str, state: str, session: AsyncSession = Depends
 
     # Auto-provision new user if they don't exist yet
     if not user:
-        random_password = secrets.token_urlsafe(32)
-        password_hash = hash_password(random_password)
         user = User(
             email=email,
-            password_hash=password_hash,
+            password_hash=None,
             is_active=True
         )
 
@@ -165,11 +165,13 @@ async def github_callback(code: str, state: str, session: AsyncSession = Depends
     await session.commit()
 
     # Generate local Transit JWT access token
-    local_access_token = create_access_token(
-        data={'sub': user.email, 'user_id': str(user.id), 'is_active': user.is_active}
-    )
+    local_access_token, raw_refresh_token = await service.issue_tokens(user)
 
     # Redirect back to frontend
-    return RedirectResponse(
+    redirect = RedirectResponse(
         url=f'{settings.frontend_url}/login-success?token={local_access_token}'
     )
+
+    set_refresh_cookie(redirect, raw_refresh_token)
+
+    return redirect

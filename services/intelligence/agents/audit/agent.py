@@ -1,6 +1,6 @@
-from ...rag.vector_store import VectorStore
-from ..core.base import BaseAgent
 from .schemas import FindingAuditRequest, FindingAuditResponse
+from ..core.base import BaseAgent
+from ...rag.vector_store import VectorStore
 
 class CryptoAuditAgent(BaseAgent):
     def __init__(self, model_name: str | None = None, base_url: str | None = None, vector_store: VectorStore | None = None):
@@ -51,7 +51,7 @@ class CryptoAuditAgent(BaseAgent):
             docs = await self.vector_store.search(search_query, limit=2)
 
             if docs:
-                rag_context = "\n\n".join([
+                rag_context = '\n\n'.join([
                     f"[{doc.get('source')} - {doc.get('title')}]:\n{doc.get('content')}"
                     for doc in docs
                 ])
@@ -76,7 +76,7 @@ class CryptoAuditAgent(BaseAgent):
 
         try:
             # 3. Call LLM (Ollama)
-            response_text = await self.chat(messages)
+            response_text = await self.chat(messages, temperature=0.0)
 
             return FindingAuditResponse.model_validate_json(response_text)
 
