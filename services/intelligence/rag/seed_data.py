@@ -80,6 +80,23 @@ KNOWLEDGE_DOCUMENTS = [
             'at least 128 bits of quantum security and are fully quantum-safe. No immediate algorithm change is required '
             'if 256-bit symmetric keys are utilized.'
         )
+    },
+    {
+        'title': 'liboqs-python Reference API: ML-KEM-768 and ML-DSA-65',
+        'category': 'MIGRATION_PLAYBOOK',
+        'source': 'liboqs-python Official API',
+        'content': (
+            'Always use the real lowercase module `import oqs` (never `OQS.KeyPair`, `OQS.KeyAlg`, or broken algorithms like SIKE/Rainbow). '
+            'For Key Encapsulation / Key Exchange (replacing RSA encryption, DH, ECDH, X25519) use ML-KEM-768: '
+            "with oqs.KeyEncapsulation('ML-KEM-768') as kem: public_key = kem.generate_keypair(); "
+            'ciphertext, shared_secret_sender = kem.encap_secret(public_key); '
+            'shared_secret_receiver = kem.decap_secret(ciphertext). '
+            'For Digital Signatures (replacing RSA signing, ECDSA, DSA, Ed25519) use ML-DSA-65: '
+            "with oqs.Signature('ML-DSA-65') as signer: public_key = signer.generate_keypair(); "
+            'signature = signer.sign(message_bytes); '
+            "with oqs.Signature('ML-DSA-65') as verifier: is_valid = verifier.verify(message_bytes, signature, public_key). "
+            'For broken hash functions (MD5, SHA-1), do NOT use oqs — replace directly with hashlib.sha256 or hashlib.sha512.'
+        )
     }
 ]
 
