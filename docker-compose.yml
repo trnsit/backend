@@ -71,6 +71,9 @@ services:
       echo 'All database migrations applied successfully!'
       "
 
+    volumes:
+      - ./services:/app/services
+
   # ACCOUNTS SERVICE
   accounts:
     build:

@@ -13,7 +13,7 @@ class AccountsClient:
         2. Otherwise read ACCOUNTS_SERVICE_URL from environment / Docker.
         3. Default to local port 8001 for local development. """
 
-        self.base_url = base_url or os.getenv('ACCOUNTS_SERVICE_URL', 'http://127.0.0.1:8001')
+        self.base_url = base_url or os.getenv('ACCOUNTS_SERVICE_URL', 'http://accounts:8001')
 
     async def get_github_token(self, user_id: UUID) -> str | None:
         async with httpx.AsyncClient() as client:

@@ -12,7 +12,7 @@ class AuditResult(BaseModel):
 
 class IntelligenceClient:
     def __init__(self, base_url: str | None = None):
-        self.base_url = base_url or os.getenv('INTELLIGENCE_SERVICE_URL', 'http://127.0.0.1:8004')
+        self.base_url = base_url or os.getenv('INTELLIGENCE_SERVICE_URL', 'http://intelligence:8004')
 
     async def audit_batch(self, findings: list[dict], chunk_size: int = 5) -> list[AuditResult]:
         all_results: list[AuditResult] = []

@@ -16,7 +16,7 @@ class RepositoryInfo(BaseModel):
 
 class RepositoriesClient:
     def __init__(self, base_url: str | None = None):
-        self.base_url = base_url or os.getenv('REPOSITORIES_SERVICE_URL', 'http://127.0.0.1:8002')
+        self.base_url = base_url or os.getenv('REPOSITORIES_SERVICE_URL', 'http://repositories:8002')
 
     async def get_repository(self, user_id: UUID, repository_id: UUID) -> RepositoryInfo | None:
         async with httpx.AsyncClient() as client:
