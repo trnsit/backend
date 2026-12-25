@@ -4,12 +4,12 @@ from ...config import settings
 
 class BaseAgent:
     def __init__(self, model_name: str | None = None, base_url: str | None = None):
-        raw_url = base_url or settings.ollama_base_url
+        raw_url = base_url or settings.llm_base_url
 
-        self.base_url = f"{raw_url.rstrip('/')}/api/chat"
-        self.model_name = model_name or settings.ollama_model
+        self.base_url = f"{raw_url.rstrip('/')}/chat/completions"
+        self.model_name = model_name or settings.llm_model
 
-    # Send a chat request to the LLM backend (Ollama) and return the response content string
+    # Send a chat request to the LLM backend and return the response content string
     async def chat(
             self,
             messages: list[dict],
@@ -20,18 +20,22 @@ class BaseAgent:
         payload = {
             'model': self.model_name,
             'messages': messages,
-            'stream': False,
-            'options': {
-                'temperature': temperature
-            }
+            'temperature': temperature,
+            'stream': False
         }
 
-        if format:
-            payload['format'] = format
+        if format == 'json':
+            payload['response_format'] = {'type': 'json_object'}
+
+        headers = {'Content-Type': 'application/json'}
+
+        if settings.llm_api_key:
+            headers['Authorization'] = f'Bearer {settings.llm_api_key}'
 
         async with httpx.AsyncClient() as client:
             response = await client.post(
                 self.base_url,
+                headers=headers,
                 json=payload,
                 timeout=timeout
             )
@@ -43,6 +47,4 @@ class BaseAgent:
 
             data = response.json()
 
-            # Ollama wraps its answer inside {"message": {"role": "assistant", "content": "{ ... }"}}.
-
-            return data['message']['content']
+            return data['choices'][0]['message']['content']  # Unpack the format the backend returns
