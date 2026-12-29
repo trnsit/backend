@@ -1,0 +1,25 @@
+version: 2  # Required schema version; v1 is retired.
+
+updates:  # List of ecosystems Dependabot should monitor.
+  - package-ecosystem: 'uv'  # Input the name of the package manager (eg. pip, uv, npm, docker). "Automatically" map the associated files and folders.
+
+    directory: '/'  # Folder where those files live.
+
+    schedule:
+      interval: 'weekly'  # How often to check (daily, weekly, or monthly).
+
+    open-pull-requests-limit: 5  # Caps open Dependabot PRs at 5 so your repo never gets flooded.
+
+  - package-ecosystem: 'docker'
+
+    directory: '/'
+
+    schedule:
+      interval: 'weekly'
+
+  - package-ecosystem: 'github-actions'
+
+    directory: '/'
+
+    schedule:
+      interval: 'weekly'
