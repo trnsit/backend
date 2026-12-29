@@ -1,6 +1,9 @@
 # Base Image: The official lightweight Python 3.11 on Debian Linux
 FROM python:3.11-slim
 
+# Copy the 'uv' binary from the official image
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
 # Set the working directory inside the container
 WORKDIR /app
 
@@ -11,12 +14,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     && rm -rf /var/lib/apt/lists/*
 
-# Leverage Docker layer caching for Python packages
-# Copy ONLY requirements.txt first so Docker caches installed packages.
-COPY requirements.txt .
+# Leverage Docker layer caching: copy only dependency files first
+COPY pyproject.toml uv.lock ./
 
-# Code edits later will NOT trigger a slow re-install!
-RUN pip install --no-cache-dir -r requirements.txt
+# Install production dependencies into /app/.venv (skip dev tools like pytest)
+RUN uv sync --frozen --no-dev --no-install-project
+
+# Add the virtual environment to PATH so uvicorn/alembic work directly
+ENV PATH="/app/.venv/bin:$PATH"
 
 # Copy the backend application code into /app
 COPY . .
