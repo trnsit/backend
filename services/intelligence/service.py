@@ -17,7 +17,7 @@ class IntelligenceService:
         self.audit_agent = audit_agent or CryptoAuditAgent()
         self.migration_planner = migration_planner or MigrationPlannerAgent()
         self.executor = MigrationExecutor()
-        self.semaphore = asyncio.Semaphore(max_concurrency) # Limits concurrent Ollama requests
+        self.semaphore = asyncio.Semaphore(max_concurrency) # Limits concurrent requests
 
     # Audit a single finding through the CryptoAuditAgent
     async def audit_finding(self, request: FindingAuditRequest) -> FindingAuditResponse:

@@ -13,7 +13,7 @@ def set_refresh_cookie(response: Response, raw_token: str) -> None:
         value=raw_token,
         httponly=True,  # JavaScript can't access the cookie.
         secure=is_https,  # *
-        samesite='none' if is_https else 'lax',  # Prevents CSRF.
+        samesite='none' if is_https else 'lax',
         max_age=settings.refresh_token_expire_days * 24 * 60 * 60,
         path=REFRESH_COOKIE_PATH
     )

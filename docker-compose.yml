@@ -196,20 +196,8 @@ services:
       - .env
 
     environment:
-      - OLLAMA_BASE_URL=http://host.docker.internal:11434
       - QDRANT_URL=http://qdrant:6333
       - ACCOUNTS_SERVICE_URL=http://accounts:8001
-
-    # Docker provides a special internal DNS hostname called 'host.docker.internal'.
-    # From inside any Docker container, host.docker.internal resolves to the IP address of your physical computer (Windows host).
-
-    extra_hosts:
-      - 'host.docker.internal:host-gateway'
-
-    # On Docker Desktop (Windows/Mac), host.docker.internal often works automatically.
-    # On Linux (or CI/CD pipelines like GitHub Actions), Docker on Linux does not create host.docker.internal by default! Containers on Linux would fail to resolve the hostname.
-    # extra_hosts adds an entry into the container's internal /etc/hosts file: host-gateway -> host.docker.internal
-    # host-gateway is a special Docker keyword that automatically grabs the gateway IP of your host machine.
 
     ports:
       - '8004:8004'
