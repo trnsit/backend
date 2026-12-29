@@ -12,7 +12,7 @@ All services run inside Docker Compose behind a Traefik API gateway (`http://loc
 | `accounts` | `8001` | Email/password, Google & GitHub OAuth, rotating `HttpOnly` refresh cookies, OAuth token cycling, set/update/reset password |
 | `repositories` | `8002` | GitHub repo sync, repo CRUD, raw file fetching |
 | `scans` | `8003` | Zipball download, Python AST / Tree-Sitter / regex scanning, scan history & findings |
-| `intelligence` | `8004` | RAG-grounded audit & single-file migration planning (Ollama + Qdrant), syntax-gated Git branch push |
+| `intelligence` | `8004` | RAG-grounded audit & single-file migration planning (Groq + Gemini + Qdrant), syntax-gated Git branch push |
 | `postgres` (`postgres:17-alpine`) | `5432` | Separate databases for `accounts`, `repositories`, and `scans` |
 | `qdrant` | `6333` | Vector store for NIST PQC & `liboqs-python` reference guidance |
 
@@ -35,7 +35,7 @@ All services run inside Docker Compose behind a Traefik API gateway (`http://loc
 ## Prerequisites
 
 - Docker Desktop
-- [Ollama](https://ollama.com/) running natively on the host with your configured chat & embedding models pulled (defaults: `llama3` and `nomic-embed-text`)
+- Free API keys for [Groq](https://console.groq.com/) (chat LLM) and [Google AI Studio](https://aistudio.google.com/) (Gemini embeddings)
 
 ## Setup & Run
 

@@ -43,7 +43,6 @@ class CryptoAuditAgent(BaseAgent):
 
     async def audit(self, request: FindingAuditRequest) -> FindingAuditResponse:
         # 1. RAG Search: Retrieve top 2 matching standards from Qdrant
-
         rag_context = 'No specific reference documents found.'
 
         try:
@@ -75,7 +74,7 @@ class CryptoAuditAgent(BaseAgent):
         ]
 
         try:
-            # 3. Call LLM (Ollama)
+            # 3. Call the LLM backend
             response_text = await self.chat(messages, temperature=0.0)
 
             return FindingAuditResponse.model_validate_json(response_text)

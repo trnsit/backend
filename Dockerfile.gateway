@@ -1,0 +1,3 @@
+FROM traefik:v2.11
+
+COPY gateway/dynamic.ecs.yml /etc/traefik/dynamic.docker.yml
