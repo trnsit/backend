@@ -42,7 +42,7 @@ dependencies = [
     "pydantic==2.13.4",
     "pydantic-core==2.46.4",
     "pydantic-settings==2.15.0",
-    "pyjwt==2.13.0",
+    "pyjwt==2.15.0",
     "python-dotenv==1.2.2",
     "pywin32==312 ; sys_platform == 'win32'",
     "pyyaml==6.0.3",
