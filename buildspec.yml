@@ -1,6 +1,7 @@
 version: 0.2
 
 env:
+  shell: bash
   variables:
     UV_CACHE_DIR: '/root/.cache/uv'
 
@@ -49,11 +50,13 @@ phases:
 
       # 2. Scan built backend images for CRITICAL CVEs before pushing (Trivy)
       - trivy image --exit-code 1 --severity CRITICAL --ignore-unfixed $BACKEND_REPO:$IMAGE_TAG
+      - trivy image --exit-code 1 --severity CRITICAL --ignore-unfixed $GATEWAY_REPO:$IMAGE_TAG
 
   post_build:
     commands:
       # Push SHA-tagged and latest images to ECR and generate 'imagedefinitions.json' for CodePipeline's ECS Deploy stage
       - |
+        set -e
         if [ "$CODEBUILD_BUILD_SUCCEEDING" = "1" ]; then
           docker push $BACKEND_REPO:$IMAGE_TAG
           docker push $BACKEND_REPO:latest
