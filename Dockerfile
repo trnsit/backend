@@ -26,6 +26,12 @@ ENV PATH="/app/.venv/bin:$PATH"
 # Copy the backend application code into /app
 COPY . .
 
+# Run as a non-root user for container security
+RUN useradd --create-home --shell /bin/bash appuser \
+    && chown -R appuser:appuser /app
+
+USER appuser
+
 # Set Python environment variables
 # - PYTHONPATH: Allows importing 'app.*' and 'services.*' seamlessly
 ENV PYTHONPATH=/app

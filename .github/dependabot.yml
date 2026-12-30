@@ -7,6 +7,9 @@ updates:  # List of ecosystems Dependabot should monitor.
 
     schedule:
       interval: 'weekly'  # How often to check (daily, weekly, or monthly).
+  
+    cooldown:
+      default-days: 7
 
     open-pull-requests-limit: 5  # Caps open Dependabot PRs at 5 so your repo never gets flooded.
 
@@ -17,9 +20,5 @@ updates:  # List of ecosystems Dependabot should monitor.
     schedule:
       interval: 'weekly'
 
-  - package-ecosystem: 'github-actions'
-
-    directory: '/'
-
-    schedule:
-      interval: 'weekly'
+    cooldown:
+      default-days: 7
