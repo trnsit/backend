@@ -1,0 +1,95 @@
+version: 0.2
+
+env:
+  variables:
+    UV_CACHE_DIR: '/root/.cache/uv'
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.11
+
+    commands:
+      # 1. Install uv and sync all dependencies (including pytest)
+      - pip install uv
+      - uv sync --frozen
+
+      # 2. Install DevOps scanners: Semgrep, Gitleaks, Trivy
+      - pip install semgrep
+      - curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.2/gitleaks_8.24.2_linux_x64.tar.gz | tar -xz -C /usr/local/bin gitleaks
+      - curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+
+      # -s (--silent): Hides the progress bar so CI logs stay clean.
+      # -S (--show-error): Still prints an error message if something goes wrong (even though -s is on).
+      # -f (--fail): Fails the command on HTTP errors (404/500) instead of silently saving an error page into tar or sh.
+      # -L (--location): Follows HTTP redirects (301/302), which GitHub Releases always uses for binary downloads.
+
+  pre_build:
+    commands:
+      # 1. Run unit & smoke tests
+      - uv run pytest -v
+
+      # 2. Secret scan (Gitleaks)
+      - gitleaks detect --source . --no-git -v
+
+      # 3. Static security analysis / SAST (Semgrep)
+      - semgrep scan --config auto --error --exclude .venv  # '--exclude .venv' skips third-party packages.
+
+      # 4. Log in to AWS ECR and compute short Git commit SHA tag
+      - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
+      - IMAGE_TAG=${CODEBUILD_RESOLVED_SOURCE_VERSION:0:7}
+      - BACKEND_REPO=$AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/$ECR_BACKEND_REPO
+      - GATEWAY_REPO=$AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/$ECR_GATEWAY_REPO
+
+  build:
+    commands:
+      # 1. Build backend and gateway Docker images
+      - docker build -t $BACKEND_REPO:$IMAGE_TAG -t $BACKEND_REPO:latest .
+      - docker build -f Dockerfile.gateway -t $GATEWAY_REPO:$IMAGE_TAG -t $GATEWAY_REPO:latest .
+
+      # 2. Scan built backend images for CRITICAL CVEs before pushing (Trivy)
+      - trivy image --exit-code 1 --severity CRITICAL --ignore-unfixed $BACKEND_REPO:$IMAGE_TAG
+
+  post_build:
+    commands:
+      # Push SHA-tagged and latest images to ECR and generate 'imagedefinitions.json' for CodePipeline's ECS Deploy stage
+      - |
+        if [ "$CODEBUILD_BUILD_SUCCEEDING" = "1" ]; then
+          docker push $BACKEND_REPO:$IMAGE_TAG
+          docker push $BACKEND_REPO:latest
+          docker push $GATEWAY_REPO:$IMAGE_TAG
+          docker push $GATEWAY_REPO:latest
+          printf '[
+            {"name":"accounts","imageUri":"%s"},
+            {"name":"repositories","imageUri":"%s"},
+            {"name":"scans","imageUri":"%s"},
+            {"name":"intelligence","imageUri":"%s"},
+            {"name":"gateway","imageUri":"%s"}
+          ]' "$BACKEND_REPO:$IMAGE_TAG" "$BACKEND_REPO:$IMAGE_TAG" "$BACKEND_REPO:$IMAGE_TAG" "$BACKEND_REPO:$IMAGE_TAG" "$GATEWAY_REPO:$IMAGE_TAG" > imagedefinitions.json
+        fi
+
+      # JSON and bash expects double quotes. And the spaces inside '[ ... ]' is also very important.
+      # In bash, '[' is actually a command name (literally an alias for the 'test' command), not syntax like parentheses, and ']' is its last argument!
+      # Without spaces (["$VAR"), bash looks for a program literally named '["$VAR"' and crashes with command not found.
+      # With spaces ([ "$VAR" = "1" ]), bash runs the '[' command and passes it "$VAR", '=', "1", and ']'.
+
+artifacts:
+  files:
+    - imagedefinitions.json
+
+# Uploads 'imagedefinitions.json' to CodePipeline's S3 artifact bucket so the ECS Deploy stage knows what to roll out.
+
+# ENV VARIABLES
+# Provided automatically by CodeBuild:
+#   AWS_DEFAULT_REGION (your project's region, e.g. ap-south-1)
+#   CODEBUILD_RESOLVED_SOURCE_VERSION (the full Git commit SHA of the build)
+
+# AWS automatically injects ~15 built-in 'CODEBUILD_*' and 'AWS_*' variables into every build container.
+
+# Set by you once in the AWS CodeBuild Console (Project → Environment → Environment variables):
+#   AWS_ACCOUNT_ID (your 12-digit AWS account ID)
+#   ECR_BACKEND_REPO (your backend ECR repo name)
+#   ECR_GATEWAY_REPO (your gateway ECR repo name)
+
+# Computed inside buildspec.yml:
+#   IMAGE_TAG, BACKEND_REPO, and GATEWAY_REPO are assembled automatically from the ones above.
